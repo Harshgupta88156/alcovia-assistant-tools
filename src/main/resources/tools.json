@@ -1,0 +1,175 @@
+[
+  {
+    "name": "list_students",
+    "description": "List the students this caller can act for: a teen gets themselves, a parent their children, a coach their assigned students. Call this first whenever you do not have a student_id, or when the person uses a name. If more than one student comes back, ask the person which one they mean; do not pick. An empty list means no student this caller can act for has that name; say so, and do not suggest the student exists elsewhere. `status` is 'active' or 'paused'.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Optional. First name, last name or both, in any case. Omit to list everyone."
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "get_roadmap",
+    "description": "Get a student's goals and milestones with status ('done', 'in_progress', 'not_started') and due dates. Use it for 'what is left', 'what is due next' or 'is X finished'. Statuses are only as fresh as `updated_at`, so mention that date. If `newer_notes` is present, progress logged after that date talks about a milestone and may contradict its status: tell the person both and do not call the milestone done. `not_found` can also mean the student has no roadmap yet (the message says which): say that, and do not make up goals. Errors: `forbidden` means this caller has no right to this student: say you cannot help with that student and do not retry. `not_found` means the id does not exist: look it up with list_students.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "student_id": {
+          "type": "string",
+          "description": "Student id such as 'ST012'. Get it from list_students; never guess it from a name."
+        }
+      },
+      "required": [
+        "student_id"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "list_sessions",
+    "description": "List a student's mentor sessions, earliest first, with times in IST. Use 'upcoming' for 'when is my next session' (the first result is the next one) and 'past' for what has happened. Cancelled sessions are not upcoming; they appear when `status` is omitted. `summary` is what was shared with the family; null means none was written, so say that and do not describe the session. An empty list means there are none. Also use this to get a session_id before reschedule_session. Errors: `forbidden` means this caller has no right to this student: say you cannot help with that student and do not retry. `not_found` means the id does not exist: look it up with list_students.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "student_id": {
+          "type": "string",
+          "description": "Student id such as 'ST012'. Get it from list_students; never guess it from a name."
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "upcoming",
+            "past"
+          ],
+          "description": "Optional. Omit to get every session, including cancelled ones."
+        }
+      },
+      "required": [
+        "student_id"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "get_progress",
+    "description": "Get the dated progress entries a coach logged for a student, earliest first. Use it for 'how is she doing' or 'what happened in November'. For goals and due dates use get_roadmap instead. An empty list means nothing was logged in that range; it does not mean the student did nothing. `invalid_request` here usually means a date is not YYYY-MM-DD or `from` is after `to`. Errors: `forbidden` means this caller has no right to this student: say you cannot help with that student and do not retry. `not_found` means the id does not exist: look it up with list_students.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "student_id": {
+          "type": "string",
+          "description": "Student id such as 'ST012'. Get it from list_students; never guess it from a name."
+        },
+        "from": {
+          "type": "string",
+          "format": "date",
+          "description": "Optional first day, YYYY-MM-DD, included."
+        },
+        "to": {
+          "type": "string",
+          "format": "date",
+          "description": "Optional last day, YYYY-MM-DD, included."
+        }
+      },
+      "required": [
+        "student_id"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "search_faqs",
+    "description": "Search the programme FAQs: refunds, payments, rescheduling rules, workshops, breaks, mentors, certificates, data privacy. Use it for any question about how the programme works rather than about one student. Results are best match first and already the latest version. Read the returned question to check that it is what the person asked. An empty list means the FAQs do not cover it: say you do not know and offer escalate_to_coach; never answer from memory.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string",
+          "description": "A short question or a few keywords on one topic, e.g. 'refund policy'."
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "reschedule_session",
+    "description": "Move one upcoming session to a new time. This changes a real booking, so call it only when the person has named the session and the exact new date and time. Get the session_id from list_sessions. It is refused with `invalid_request`, and nothing changes, if the session is past or cancelled, either time is under 12 hours away, the student has used 3 reschedules this month, the new time is in the winter break (30 December to 3 January), outside 08:00-21:00 IST or over 90 days away, or the student or mentor is busy then. The message gives the reason: tell the person and ask for another time; do not try other times yourself. `needs_clarification` means the time of day is missing: ask for it. `forbidden` means the session is not this caller's to move. `not_found` means no such session_id.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "session_id": {
+          "type": "string",
+          "description": "Session id such as 'S005', from list_sessions."
+        },
+        "new_datetime": {
+          "type": "string",
+          "format": "date-time",
+          "description": "New start, ISO 8601 with offset, e.g. '2026-12-28T17:30:00+05:30'. Without an offset it is read as IST."
+        }
+      },
+      "required": [
+        "session_id",
+        "new_datetime"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "escalate_to_coach",
+    "description": "Create a task for the student's own coach. Use it when the person asks for a human, wants something no tool can do (change mentor, pause the programme, a refund), or raises a worry about a student. The coach is chosen automatically. If they only want a comment recorded, use log_feedback. Call it once per request. Success means a task exists, not that the coach has replied. Errors: `forbidden` means this caller has no right to this student: say you cannot help with that student and do not retry. `not_found` means the id does not exist: look it up with list_students.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "student_id": {
+          "type": "string",
+          "description": "Student id such as 'ST012'. Get it from list_students; never guess it from a name."
+        },
+        "reason": {
+          "type": "string",
+          "description": "Short label, e.g. 'mentor_change', 'refund_request', 'pause_request', 'wellbeing'."
+        },
+        "summary": {
+          "type": "string",
+          "description": "What the person wants and why, in a sentence or two the coach can act on."
+        }
+      },
+      "required": [
+        "student_id",
+        "reason",
+        "summary"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "log_feedback",
+    "description": "Record feedback or a complaint about the programme, a session or a workshop. Nobody is asked to act on it; if the person wants something done, use escalate_to_coach. Success means it was recorded, so do not promise a reply. Errors: `forbidden` means this caller has no right to this student: say you cannot help with that student and do not retry. `not_found` means the id does not exist: look it up with list_students.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "student_id": {
+          "type": "string",
+          "description": "Student id such as 'ST012'. Get it from list_students; never guess it from a name."
+        },
+        "text": {
+          "type": "string",
+          "description": "The feedback in the person's own words."
+        }
+      },
+      "required": [
+        "student_id",
+        "text"
+      ],
+      "additionalProperties": false
+    }
+  }
+]

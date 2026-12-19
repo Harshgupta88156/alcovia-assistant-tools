@@ -1,0 +1,6 @@
+target/
+actions_log.jsonl
+__pycache__/
+.pytest_cache/
+.idea/
+.venv/
